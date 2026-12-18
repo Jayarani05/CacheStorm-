@@ -26,3 +26,9 @@ The API listens on port `4000` by default and connects to `mongodb://127.0.0.1:2
 
 Unknown routes and unexpected errors return JSON with `success: false` and an `error` message.
 On `SIGINT` or `SIGTERM`, the server stops accepting requests and disconnects from MongoDB.
+
+## In-memory cache
+
+The independent `src/cache/Cache.ts` module exports a generic `Cache<K, V>` backed by JavaScript `Map`. Construct it with a positive safe-integer `maxEntries`; when full, insertion of a new key throws `CacheCapacityError`, while updates to existing keys remain allowed. An optional `EvictionPolicy<K>` contract provides hooks for a later eviction-policy integration; no eviction policy is implemented yet.
+
+`get`, `set`, `delete`, `has`, and `size` have O(1) average-time complexity through `Map`. `clear` is O(n) because it removes all entries. Each operation uses O(1) additional space, and the cache itself uses O(n) space for its entries. Capacity rejection is O(1) average-time and does not scan or evict entries.

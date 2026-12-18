@@ -43,13 +43,13 @@ export class Cache<K, V> {
     }
 
     if (this.entries.size >= this.maxEntries) {
-      const evictedKey = this.evictionPolicy?.evict();
-      if (evictedKey === undefined || !this.entries.has(evictedKey)) {
+      const eviction = this.evictionPolicy?.evict();
+      if (!eviction?.evicted || !this.entries.has(eviction.key)) {
         throw new CacheCapacityError(this.maxEntries);
       }
 
-      this.entries.delete(evictedKey);
-      this.evictionPolicy?.onDelete(evictedKey);
+      this.entries.delete(eviction.key);
+      this.evictionPolicy?.onDelete(eviction.key);
     }
 
     this.entries.set(key, value);

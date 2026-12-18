@@ -32,3 +32,5 @@ On `SIGINT` or `SIGTERM`, the server stops accepting requests and disconnects fr
 The independent `src/cache/Cache.ts` module exports a generic `Cache<K, V>` backed by JavaScript `Map`. Construct it with a positive safe-integer `maxEntries`; when full, insertion of a new key throws `CacheCapacityError`, while updates to existing keys remain allowed. An optional `EvictionPolicy<K>` contract provides hooks for a later eviction-policy integration; no eviction policy is implemented yet.
 
 `get`, `set`, `delete`, `has`, and `size` have O(1) average-time complexity through `Map`. `clear` is O(n) because it removes all entries. Each operation uses O(1) additional space, and the cache itself uses O(n) space for its entries. Capacity rejection is O(1) average-time and does not scan or evict entries.
+
+`LruEvictionPolicy<K>` combines a key-to-node map with a doubly linked recency list. Cache hits and writes move the key to the most-recent end; capacity eviction removes the least-recent key. Policy lookup, access updates, insertion and eviction are O(1) average time, with O(n) metadata space.

@@ -44,3 +44,11 @@ Set `defaultTtlMs` on `Cache` for a positive finite default expiration, and pass
 The optional `now` constructor function injects the clock; it must return a finite timestamp. `get` and `has` lazily remove an expired key and synchronize eviction policy metadata. `purgeExpired()` removes and returns the number of expired entries. `size()` also purges before returning. When insertion encounters a full cache, it purges expired entries before asking the eviction policy to evict a live entry. No per-entry timers are used.
 
 Expiration checks in `get`/`has` are O(1) average time. `purgeExpired()` and `size()` are O(n) time and O(1) extra space because they scan entries; inserting into a full cache can also take O(n) when checking for expired entries. Normal entry storage is O(n) space, in addition to the selected eviction policy's O(n) metadata.
+
+## MongoDB cache-aside persistence
+
+The cache remains independent of MongoDB. `CacheAsideService` composes it with the `CacheEntryRepository`: reads return a live cached value without a database read, then query and populate the cache on misses. Missing database records return `undefined` and are not cached. If the cache is full and cannot evict, the successful database result is still returned without caching it. Database errors propagate; failed reads are never cached.
+
+Writes and deletes are database-first. The corresponding cache key is invalidated only after the repository operation succeeds. This is process-local cache-aside consistency, not a distributed transaction: concurrent writers or other application instances can observe stale values. The persistence model has a unique key index and Mongoose timestamps.
+
+Run the real persistence integration test with `MONGODB_TEST_URI` pointing to a dedicated database whose name ends in `_cache_aside_test`, for example `mongodb://127.0.0.1:27017/cachestorm_cache_aside_test`. The test uses an independent Mongoose connection, verifies the unique key index and persistence/update/delete operations, and cleans up only a uniquely generated test key; it does not drop collections or touch the application database.

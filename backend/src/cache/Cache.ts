@@ -1,10 +1,12 @@
 import type { EvictionPolicy } from './EvictionPolicy.js';
+import type { MetricsCollector } from '../metrics/MetricsCollector.js';
 
 export interface CacheOptions<K> {
   maxEntries: number;
   evictionPolicy?: EvictionPolicy<K>;
   defaultTtlMs?: number;
   now?: () => number;
+  metrics?: MetricsCollector;
 }
 
 export interface CacheSetOptions {
@@ -29,6 +31,7 @@ export class Cache<K, V> {
   private readonly evictionPolicy?: EvictionPolicy<K>;
   private readonly defaultTtlMs?: number;
   private readonly now: () => number;
+  private readonly metrics?: MetricsCollector;
 
   constructor(options: CacheOptions<K>) {
     if (!Number.isSafeInteger(options.maxEntries) || options.maxEntries <= 0) {
@@ -42,18 +45,33 @@ export class Cache<K, V> {
     this.evictionPolicy = options.evictionPolicy;
     this.defaultTtlMs = options.defaultTtlMs;
     this.now = options.now ?? Date.now;
+    this.metrics = options.metrics;
+    this.metrics?.setCacheStateProvider(() => {
+      const size = this.size();
+      return {
+        size,
+        capacity: this.maxEntries,
+        capacityUtilization: size / this.maxEntries,
+      };
+    });
     this.validateTime(this.now());
   }
 
   get(key: K): V | undefined {
+    return this.lookup(key).value;
+  }
+
+  lookup(key: K): { hit: boolean; value?: V } {
     const entry = this.entries.get(key);
     if (!entry || this.isExpired(entry)) {
-      if (entry) this.remove(key);
-      return undefined;
+      if (entry) this.remove(key, 'expired');
+      this.metrics?.recordCacheRead(false);
+      return { hit: false };
     }
 
     this.evictionPolicy?.onGet(key);
-    return entry.value;
+    this.metrics?.recordCacheRead(true);
+    return { hit: true, value: entry.value };
   }
 
   set(key: K, value: V, ttl?: CacheSetOptions | number | null): void {
@@ -71,7 +89,7 @@ export class Cache<K, V> {
       this.evictionPolicy?.onSet(key);
       return;
     }
-    if (existing) this.remove(key);
+    if (existing) this.remove(key, 'expired');
 
     if (this.entries.size >= this.maxEntries) {
       this.purgeExpiredAt(now);
@@ -83,8 +101,7 @@ export class Cache<K, V> {
         throw new CacheCapacityError(this.maxEntries);
       }
 
-      this.entries.delete(eviction.key);
-      this.evictionPolicy?.onDelete(eviction.key);
+      this.remove(eviction.key, 'eviction');
     }
 
     this.entries.set(key, { value, expiresAt });
@@ -92,14 +109,14 @@ export class Cache<K, V> {
   }
 
   delete(key: K): boolean {
-    return this.remove(key);
+    return this.remove(key, 'explicit');
   }
 
   has(key: K): boolean {
     const entry = this.entries.get(key);
     if (!entry) return false;
     if (this.isExpired(entry)) {
-      this.remove(key);
+      this.remove(key, 'expired');
       return false;
     }
 
@@ -161,16 +178,19 @@ export class Cache<K, V> {
     let removed = 0;
     for (const [key, entry] of this.entries) {
       if (entry.expiresAt !== undefined && now >= entry.expiresAt) {
-        this.remove(key);
+        this.remove(key, 'expired');
         removed += 1;
       }
     }
     return removed;
   }
 
-  private remove(key: K): boolean {
+  private remove(key: K, reason: 'expired' | 'explicit' | 'eviction'): boolean {
     if (!this.entries.delete(key)) return false;
     this.evictionPolicy?.onDelete(key);
+    if (reason === 'expired') this.metrics?.increment('expiredEntries');
+    if (reason === 'explicit') this.metrics?.increment('explicitDeletions');
+    if (reason === 'eviction') this.metrics?.increment('cacheEvictions');
     return true;
   }
 }

@@ -1,6 +1,6 @@
 # CacheStorm backend
 
-The backend is an independent Express and TypeScript application. It does not connect to MongoDB yet.
+The backend is an independent Express and TypeScript application. It connects to MongoDB with Mongoose before accepting HTTP requests.
 
 ## Setup
 
@@ -10,7 +10,7 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-The API listens on port `4000` by default. Set `PORT` and `NODE_ENV` in `.env` to override the defaults.
+The API listens on port `4000` by default and connects to `mongodb://127.0.0.1:27017/cachestorm` by default. Set `PORT`, `NODE_ENV`, and `MONGODB_URI` in `.env` to override these values.
 
 ## Scripts
 
@@ -21,6 +21,8 @@ The API listens on port `4000` by default. Set `PORT` and `NODE_ENV` in `.env` t
 
 ## API
 
-- `GET /api/health` returns the API status and current timestamp.
+- `GET /api/health` returns process health and a timestamp.
+- `GET /api/ready` returns `200` when MongoDB is connected and `503` otherwise.
 
 Unknown routes and unexpected errors return JSON with `success: false` and an `error` message.
+On `SIGINT` or `SIGTERM`, the server stops accepting requests and disconnects from MongoDB.

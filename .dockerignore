@@ -1,0 +1,43 @@
+# Dependencies
+**/node_modules
+
+# Build outputs
+**/dist
+**/dist-ssr
+**/build
+**/*.tsbuildinfo
+
+# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+
+# Version control
+.git
+.gitignore
+
+# Logs
+**/logs
+**/*.log
+
+# Testing artifacts
+**/coverage
+**/test-results
+**/playwright-report
+
+# Local caches
+**/.cache
+**/.turbo
+**/.vite
+**/.eslintcache
+
+# Local infrastructure data
+data/
+
+# Editor and OS files
+.vscode
+.idea
+**/.DS_Store
+**/Thumbs.db

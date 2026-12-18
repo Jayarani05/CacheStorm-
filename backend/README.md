@@ -36,3 +36,11 @@ The independent `src/cache/Cache.ts` module exports a generic `Cache<K, V>` back
 `LruEvictionPolicy<K>` combines a key-to-node map with a doubly linked recency list. Cache hits and writes move the key to the most-recent end; capacity eviction removes the least-recent key. Policy lookup, access updates, insertion and eviction are O(1) average time, with O(n) metadata space.
 
 `LfuEvictionPolicy<K>` combines a key-to-node map with a map of ordered frequency buckets. Each bucket maintains its entries from least- to most-recently used, and the bucket list is ordered from lowest to highest frequency. New keys start at frequency one, and cache hits or updates increment frequency. Access, update, insertion, deletion and eviction take O(1) average time without scanning buckets; policy metadata uses O(n) space.
+
+### TTL expiration
+
+Set `defaultTtlMs` on `Cache` for a positive finite default expiration, and pass an optional TTL as the third `set` argument to override it. Omit the per-entry TTL to use the default; with no default, entries do not expire. Pass `null` to explicitly disable expiration, or a positive finite number of milliseconds to set or reset the deadline. Updating an existing key replaces its value and resets its TTL according to the same rules. Entries expire when the injected clock reaches or passes their deadline.
+
+The optional `now` constructor function injects the clock; it must return a finite timestamp. `get` and `has` lazily remove an expired key and synchronize eviction policy metadata. `purgeExpired()` removes and returns the number of expired entries. `size()` also purges before returning. When insertion encounters a full cache, it purges expired entries before asking the eviction policy to evict a live entry. No per-entry timers are used.
+
+Expiration checks in `get`/`has` are O(1) average time. `purgeExpired()` and `size()` are O(n) time and O(1) extra space because they scan entries; inserting into a full cache can also take O(n) when checking for expired entries. Normal entry storage is O(n) space, in addition to the selected eviction policy's O(n) metadata.

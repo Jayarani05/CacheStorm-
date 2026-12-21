@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Cache, CacheCapacityError } from '../src/cache/Cache.js';
 import { CacheAsideService } from '../src/cache/CacheAsideService.js';
+import { MetricsCollector } from '../src/metrics/MetricsCollector.js';
 import type {
   CacheRead,
   CacheRepository,
@@ -55,6 +56,76 @@ test('cache miss reads repository and populates cache', async () => {
   assert.equal(await service.get('key'), 'database');
   assert.equal(cache.get('key'), 'database');
   assert.equal(repository.reads, 1);
+});
+
+test('single-flight shares concurrent misses and counts only joined callers as coalesced', async () => {
+  const repository = new FakeRepository<string>();
+  repository.values.set('shared', 'value');
+  let release!: () => void;
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const find = repository.find.bind(repository);
+  repository.find = async (key) => {
+    markStarted();
+    await gate;
+    return find(key);
+  };
+  const metrics = new MetricsCollector();
+  const service = new CacheAsideService(
+    new Cache<string, string>({ maxEntries: 2, metrics }),
+    repository,
+    metrics,
+    { singleFlight: true },
+  );
+
+  const requests = Array.from({ length: 5 }, () => service.get('shared'));
+  await started;
+  assert.equal(repository.reads, 0);
+  release();
+  assert.deepEqual(await Promise.all(requests), Array(5).fill('value'));
+  assert.equal(repository.reads, 1);
+  assert.equal(metrics.snapshot().coalescedRequests, 4);
+  assert.equal(metrics.snapshot().databaseReads, 1);
+});
+
+test('single-flight shares missing results and clears rejected reads for retry', async () => {
+  const repository = new FakeRepository<string>();
+  const metrics = new MetricsCollector();
+  const service = new CacheAsideService(
+    new Cache<string, string>({ maxEntries: 2, metrics }),
+    repository,
+    metrics,
+    { singleFlight: true },
+  );
+  let release!: () => void;
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let attempts = 0;
+  repository.find = async (key) => {
+    attempts += 1;
+    if (attempts === 1) {
+      markStarted();
+      await gate;
+      throw new Error('temporary database failure');
+    }
+    return { found: false };
+  };
+
+  const failures = [service.get('retry'), service.get('retry')];
+  await started;
+  release();
+  const rejected = await Promise.allSettled(failures);
+  assert.ok(rejected.every((result) => result.status === 'rejected'));
+  assert.equal(attempts, 1);
+  assert.equal(await service.get('retry'), undefined);
+  assert.equal(attempts, 2);
+  assert.equal(metrics.snapshot().databaseReads, 2);
 });
 
 test('missing records and valid null values are distinguished', async () => {

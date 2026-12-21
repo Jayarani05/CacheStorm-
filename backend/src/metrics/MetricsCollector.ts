@@ -18,6 +18,7 @@ export interface MetricsSnapshot {
   databaseReads: number;
   databaseWrites: number;
   databaseFailures: number;
+  coalescedRequests: number;
   requestCount: number;
   latency: {
     sampleCount: number;
@@ -46,6 +47,7 @@ type CounterName =
   | 'databaseReads'
   | 'databaseWrites'
   | 'databaseFailures'
+  | 'coalescedRequests'
   | 'requestCount';
 
 const counterNames: readonly CounterName[] = [
@@ -58,6 +60,7 @@ const counterNames: readonly CounterName[] = [
   'databaseReads',
   'databaseWrites',
   'databaseFailures',
+  'coalescedRequests',
   'requestCount',
 ];
 
@@ -72,6 +75,7 @@ export class MetricsCollector {
     databaseReads: 0,
     databaseWrites: 0,
     databaseFailures: 0,
+    coalescedRequests: 0,
     requestCount: 0,
   };
   private readonly samples: number[];

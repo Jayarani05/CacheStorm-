@@ -45,6 +45,7 @@ test('empty metrics snapshot has zero counters, ratios, latency and cache utiliz
     databaseReads: 0,
     databaseWrites: 0,
     databaseFailures: 0,
+    coalescedRequests: 0,
     requestCount: 0,
     latency: {
       sampleCount: 0,

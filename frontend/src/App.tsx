@@ -1,121 +1,166 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useBackendStatus } from './hooks/useBackendStatus'
 import './App.css'
 
+const navigation = [
+  { id: 'overview', label: 'Overview', symbol: '◫' },
+  { id: 'explorer', label: 'Cache Explorer', symbol: '⌕' },
+  { id: 'workload', label: 'Workload Lab', symbol: '↗' },
+  { id: 'stampede', label: 'Stampede Lab', symbol: '⚡' },
+  { id: 'cluster', label: 'Cluster Lab', symbol: '▦' },
+  { id: 'history', label: 'Experiment History', symbol: '◷' },
+] as const
+
+type PageId = (typeof navigation)[number]['id']
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [activePage, setActivePage] = useState<PageId>('overview')
+  const backend = useBackendStatus()
+  const activeNavigation = navigation.find(({ id }) => id === activePage)!
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="app-shell">
+      <aside className="sidebar" aria-label="Main navigation">
+        <button className="brand" onClick={() => setActivePage('overview')} type="button">
+          <span className="brand-mark" aria-hidden="true">C</span>
+          <span>
+            <strong>CacheStorm</strong>
+            <small>PERFORMANCE LAB</small>
+          </span>
         </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        <div className="nav-caption">WORKSPACE</div>
+        <nav className="nav-list">
+          {navigation.map((item) => (
+            <button
+              aria-current={activePage === item.id ? 'page' : undefined}
+              className={`nav-item${activePage === item.id ? ' active' : ''}`}
+              key={item.id}
+              onClick={() => setActivePage(item.id)}
+              type="button"
+            >
+              <span className="nav-symbol" aria-hidden="true">{item.symbol}</span>
+              <span>{item.label}</span>
+              {item.id === 'explorer' && <span className="nav-tag">NEW</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="avatar" aria-hidden="true">CS</span>
+          <span><strong>Local workspace</strong><small>Development environment</small></span>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </aside>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong>{activeNavigation.label}</strong></div>
+          <div className="topbar-meta">
+            <span className="environment"><span className="environment-dot" /> LOCAL ENVIRONMENT</span>
+            <span className="topbar-divider" />
+            <span className="monogram" aria-label="CacheStorm">CS</span>
+          </div>
+        </header>
+
+        <div className="content">
+          <section className="page-heading">
+            <div>
+              <div className="eyebrow">CACHE PERFORMANCE &amp; DISTRIBUTED SYSTEMS</div>
+              <h1>{activePage === 'overview' ? 'System overview' : activeNavigation.label}</h1>
+              <p>{activePage === 'overview'
+                ? 'Your cache infrastructure, at a glance.'
+                : `${activeNavigation.label} tools will be available here.`}</p>
+            </div>
+            <div className="live-indicator"><span className="pulse-dot" /> LIVE STATUS</div>
+          </section>
+
+          <section aria-label="Backend service status" className="status-grid">
+            <StatusCard
+              detail={backend.error ?? backend.health?.timestamp ?? 'Waiting for backend response'}
+              label="API service"
+              state={backend.loading ? 'checking' : backend.health ? 'online' : 'offline'}
+            />
+            <StatusCard
+              detail={backend.error ?? (backend.readiness?.database === 'connected'
+                ? 'Database connection established'
+                : backend.readiness?.database === 'disconnected'
+                  ? 'Database connection unavailable'
+                  : 'Waiting for readiness response')}
+              label="Database"
+              state={backend.loading ? 'checking' : backend.readiness?.success ? 'online' : backend.readiness ? 'offline' : 'unknown'}
+            />
+          </section>
+
+          {backend.error && (
+            <div className="error-banner" role="alert">
+              <span className="error-icon" aria-hidden="true">!</span>
+              <div><strong>Backend connection issue</strong><p>{backend.error}</p></div>
+              <button className="retry-button" onClick={backend.refresh} type="button">Retry</button>
+            </div>
+          )}
+
+          {activePage === 'overview' ? (
+            <section className="welcome-panel">
+              <div className="welcome-copy">
+                <span className="panel-kicker">READY TO EXPERIMENT</span>
+                <h2>Understand your cache.<br />Improve what matters.</h2>
+                <p>Explore cache behavior, run repeatable workloads, and study distributed systems — all in one place.</p>
+                <button className="primary-button" onClick={() => setActivePage('explorer')} type="button">
+                  Open Cache Explorer <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div aria-hidden="true" className="welcome-art">
+                <div className="art-ring art-ring-one" />
+                <div className="art-ring art-ring-two" />
+                <div className="art-core"><span>CS</span></div>
+                <span className="art-node node-one" />
+                <span className="art-node node-two" />
+                <span className="art-node node-three" />
+              </div>
+            </section>
+          ) : (
+            <section className="placeholder-panel">
+              <span className="placeholder-symbol" aria-hidden="true">{activeNavigation.symbol}</span>
+              <h2>{activeNavigation.label}</h2>
+              <p>This workspace is prepared for the next CacheStorm module. No simulated or placeholder performance data is shown.</p>
+              {activePage !== 'explorer' && (
+                <button className="secondary-button" onClick={() => setActivePage('overview')} type="button">Back to overview</button>
+              )}
+              {activePage === 'explorer' && <p className="module-note">Interactive cache sessions are coming in Module 16.</p>}
+            </section>
+          )}
+
+          <footer className="content-footer">
+            <span>CacheStorm <span aria-hidden="true">·</span> Cache performance lab</span>
+            <span>Connected to your local backend</span>
+          </footer>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+interface StatusCardProps {
+  label: string
+  state: 'checking' | 'online' | 'offline' | 'unknown'
+  detail: string
+}
+
+function StatusCard({ label, state, detail }: StatusCardProps) {
+  const stateLabel = {
+    checking: 'Checking',
+    online: 'Operational',
+    offline: 'Unavailable',
+    unknown: 'Unknown',
+  }[state]
+
+  return (
+    <article className="status-card">
+      <div className="status-card-top">
+        <span className="status-card-label">{label}</span>
+        <span className={`status-chip ${state}`}><span />{stateLabel}</span>
+      </div>
+      <p className="status-card-value">{state === 'checking' ? 'Connecting…' : stateLabel}</p>
+      <p className="status-card-detail">{detail}</p>
+    </article>
   )
 }
 

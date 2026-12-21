@@ -12,6 +12,7 @@ import { ExperimentService } from './experiments/ExperimentService.js';
 import { createExperimentRouter } from './experiments/experimentRoutes.js';
 import { CacheExplorerService } from './cache/CacheExplorerService.js';
 import { createCacheExplorerRouter } from './cache/cacheExplorerRoutes.js';
+import { createRateLimit } from './middleware/rateLimit.js';
 
 export const createApp = (
   isDatabaseConnected: () => boolean = database.isConnected,
@@ -24,7 +25,8 @@ export const createApp = (
   const app = express();
 
   app.use(requestLogger);
-  app.use(express.json());
+  app.use('/api', createRateLimit({ limit: 240, windowMs: 60_000 }));
+  app.use(express.json({ limit: '32kb', strict: true }));
   app.use('/api/health', healthRouter);
   app.use('/api/ready', createReadinessRouter(isDatabaseConnected));
   app.use('/api/experiments', experimentRouter);

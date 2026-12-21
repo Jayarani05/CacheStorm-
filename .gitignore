@@ -1,0 +1,39 @@
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/build/
+**/*.tsbuildinfo
+**/coverage/
+**/.vite/
+**/.cache/
+**/.turbo/
+
+# Local configuration and credentials
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.local
+**/.npmrc
+**/.netrc
+**/.pypirc
+**/*credentials*
+**/*secrets*
+
+# Local task metadata
+.code0/
+
+# Logs and local databases
+**/*.log
+**/logs/
+data/
+
+# Editor and operating system files
+.vscode/
+.idea/
+**/.DS_Store
+**/Thumbs.db

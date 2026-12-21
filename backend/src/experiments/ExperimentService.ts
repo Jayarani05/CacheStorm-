@@ -27,8 +27,8 @@ export interface CreateExperimentInput {
 }
 
 export class ExperimentValidationError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'ExperimentValidationError';
   }
 }
@@ -102,7 +102,7 @@ export class ExperimentService {
       try {
         await this.store.update(record.id, { status: 'failed', error: message });
       } catch (persistenceError) {
-        throw new AggregateError([error, persistenceError], 'Experiment and failure status persistence both failed');
+        throw new AggregateError([error, persistenceError], 'Experiment and failure status persistence both failed', { cause: persistenceError });
       }
       throw error;
     } finally {
@@ -162,7 +162,7 @@ export class ExperimentService {
       try {
         validateWorkloadConfig(input.workload);
       } catch (error) {
-        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid workload configuration');
+        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid workload configuration', { cause: error });
       }
       return { type: 'workload', workload: input.workload };
     }
@@ -170,7 +170,7 @@ export class ExperimentService {
       try {
         validateStampedeConfig(input.stampede);
       } catch (error) {
-        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid stampede configuration');
+        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid stampede configuration', { cause: error });
       }
       return { type: 'stampede', stampede: input.stampede, singleFlight: input.singleFlight };
     }
@@ -178,7 +178,7 @@ export class ExperimentService {
       try {
         validateClusterFailureConfig(input.cluster);
       } catch (error) {
-        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid cluster failure configuration');
+        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid cluster failure configuration', { cause: error });
       }
       return { type: 'cluster-failure', cluster: input.cluster };
     }

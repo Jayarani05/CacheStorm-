@@ -1,4 +1,4 @@
-import type { FilterQuery, Model, Types } from 'mongoose';
+import type { Model, QueryFilter, Types } from 'mongoose';
 import type { ExperimentRecord, ExperimentStatus, ExperimentType } from './Experiment.js';
 import type { ExperimentPolicy } from './Experiment.js';
 
@@ -35,7 +35,7 @@ export class ExperimentRepository implements ExperimentStore {
     const updated = await this.model.findByIdAndUpdate(
       id,
       { $set: changes },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).lean().exec();
     return updated ? toRecord(updated as ExperimentRecord & { _id: Types.ObjectId }) : undefined;
   }
@@ -46,7 +46,7 @@ export class ExperimentRepository implements ExperimentStore {
   }
 
   async list(filter: ExperimentFilter, skip: number, limit: number) {
-    const query: FilterQuery<ExperimentRecord> = {};
+    const query: QueryFilter<ExperimentRecord> = {};
     if (filter.type) query.type = filter.type;
     if (filter.status) query.status = filter.status;
     if (filter.policy) query.policy = filter.policy;

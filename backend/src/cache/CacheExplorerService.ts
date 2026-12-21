@@ -101,12 +101,11 @@ export class CacheExplorerService {
       throw new CacheExplorerError('Maximum total cache session capacity reached', 429);
     }
     const now = this.readTime();
-    let cache: Cache<string, unknown>;
     const metrics = new MetricsCollector();
     const evictionPolicy = input.policy === 'lru'
       ? new LruEvictionPolicy<string>()
       : new LfuEvictionPolicy<string>();
-    cache = new Cache<string, unknown>({
+    const cache = new Cache<string, unknown>({
       maxEntries: input.capacity,
       evictionPolicy,
       defaultTtlMs: input.ttlMs,

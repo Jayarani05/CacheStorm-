@@ -10,6 +10,7 @@ export interface CacheAsideServiceOptions {
 
 export class CacheAsideService<V> {
   private readonly singleFlight?: SingleFlight<string, CacheRead<V>>;
+  private readonly keyActivity = new Map<string, { generation: number; active: number }>();
 
   constructor(
     private readonly cache: Cache<string, V>,
@@ -22,6 +23,8 @@ export class CacheAsideService<V> {
 
   async get(key: string): Promise<V | undefined> {
     const requestStart = this.metrics?.recordRequestStart();
+    const activity = this.beginKeyActivity(key);
+    const readGeneration = activity.generation;
     try {
       const cached = this.cache.lookup(key);
       if (cached.hit) return cached.value;
@@ -35,7 +38,7 @@ export class CacheAsideService<V> {
           this.metrics?.increment('databaseFailures');
           throw error;
         }
-        if (result.found) {
+        if (result.found && activity.generation === readGeneration) {
           try {
             this.cache.set(key, result.value);
           } catch (error) {
@@ -49,12 +52,14 @@ export class CacheAsideService<V> {
         : await load();
       return result.found ? result.value : undefined;
     } finally {
+      this.endKeyActivity(key, activity);
       if (requestStart !== undefined) this.metrics?.recordRequestEnd(requestStart);
     }
   }
 
   async set(key: string, value: V): Promise<void> {
     const requestStart = this.metrics?.recordRequestStart();
+    const activity = this.beginKeyActivity(key);
     try {
       this.metrics?.increment('databaseWrites');
       try {
@@ -63,14 +68,17 @@ export class CacheAsideService<V> {
         this.metrics?.increment('databaseFailures');
         throw error;
       }
+      activity.generation += 1;
       this.cache.delete(key);
     } finally {
+      this.endKeyActivity(key, activity);
       if (requestStart !== undefined) this.metrics?.recordRequestEnd(requestStart);
     }
   }
 
   async delete(key: string): Promise<void> {
     const requestStart = this.metrics?.recordRequestStart();
+    const activity = this.beginKeyActivity(key);
     try {
       this.metrics?.increment('databaseWrites');
       try {
@@ -79,9 +87,26 @@ export class CacheAsideService<V> {
         this.metrics?.increment('databaseFailures');
         throw error;
       }
+      activity.generation += 1;
       this.cache.delete(key);
     } finally {
+      this.endKeyActivity(key, activity);
       if (requestStart !== undefined) this.metrics?.recordRequestEnd(requestStart);
     }
+  }
+
+  private beginKeyActivity(key: string): { generation: number; active: number } {
+    let activity = this.keyActivity.get(key);
+    if (!activity) {
+      activity = { generation: 0, active: 0 };
+      this.keyActivity.set(key, activity);
+    }
+    activity.active += 1;
+    return activity;
+  }
+
+  private endKeyActivity(key: string, activity: { generation: number; active: number }): void {
+    activity.active -= 1;
+    if (activity.active === 0 && this.keyActivity.get(key) === activity) this.keyActivity.delete(key);
   }
 }

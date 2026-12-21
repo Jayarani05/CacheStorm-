@@ -27,7 +27,7 @@ const createControlledDelay = (expectedCalls: number) => {
   return {
     allStarted,
     release,
-    delay: async (_delayMs: number): Promise<void> => {
+    delay: async (): Promise<void> => {
       calls += 1;
       if (calls === expectedCalls) markStarted();
       await gate;

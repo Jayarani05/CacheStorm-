@@ -6,23 +6,28 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
+    "lint": "eslint src tests",
     "start": "node dist/server.js",
-    "test": "npm run build && tsx --test tests/app.test.ts tests/database.test.ts tests/cache.test.ts tests/cache-explorer.test.ts tests/lru-eviction-policy.test.ts tests/lfu-eviction-policy.test.ts tests/cache-ttl.test.ts tests/cache-aside.test.ts tests/metrics.test.ts tests/workload.test.ts tests/stampede.test.ts tests/experiments.test.ts tests/cluster.test.ts tests/cluster-failure.test.ts",
+    "test": "npm run build && tsx --test tests/app.test.ts tests/env.test.ts tests/database.test.ts tests/cache.test.ts tests/cache-explorer.test.ts tests/lru-eviction-policy.test.ts tests/lfu-eviction-policy.test.ts tests/cache-ttl.test.ts tests/cache-aside.test.ts tests/metrics.test.ts tests/workload.test.ts tests/stampede.test.ts tests/experiments.test.ts tests/cluster.test.ts tests/cluster-failure.test.ts",
     "test:integration": "tsx --test tests/cache-entry.integration.test.ts tests/experiment-persistence.integration.test.ts"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
-    "morgan": "^1.10.0",
-    "mongoose": "^8.16.1"
+    "mongoose": "9.13.6",
+    "morgan": "^1.10.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/express": "^5.0.3",
     "@types/morgan": "^1.9.9",
     "@types/node": "^22.15.30",
     "@types/supertest": "^6.0.3",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
     "supertest": "^7.1.1",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "8.75.0"
   }
 }

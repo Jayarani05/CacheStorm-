@@ -6,7 +6,16 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
   next(error);
 };
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+  void next;
+  if (error?.type === 'entity.too.large') {
+    res.status(413).json({ success: false, error: 'Request body exceeds the 32 KB limit' });
+    return;
+  }
+  if (error?.type === 'entity.parse.failed') {
+    res.status(400).json({ success: false, error: 'Request body must contain valid JSON' });
+    return;
+  }
   const status =
     typeof error.status === 'number' && error.status >= 400 && error.status < 600
       ? error.status

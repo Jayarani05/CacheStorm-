@@ -107,7 +107,7 @@ test('single-flight shares missing results and clears rejected reads for retry',
   const started = new Promise<void>((resolve) => { markStarted = resolve; });
   const gate = new Promise<void>((resolve) => { release = resolve; });
   let attempts = 0;
-  repository.find = async (key) => {
+  repository.find = async () => {
     attempts += 1;
     if (attempts === 1) {
       markStarted();
@@ -150,6 +150,35 @@ test('successful writes update database first then invalidate cache', async () =
   assert.equal(repository.values.get('key'), 'new');
   assert.equal(cache.has('key'), false);
   assert.equal(repository.writes, 1);
+});
+
+test('a read already in flight cannot repopulate stale data after a successful write', async () => {
+  const repository = new FakeRepository<string>();
+  repository.values.set('key', 'old');
+  const cache = new Cache<string, string>({ maxEntries: 2 });
+  const service = new CacheAsideService(cache, repository);
+  let markStarted!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  repository.find = async () => {
+    markStarted();
+    await gate;
+    return { found: true, value: 'old' };
+  };
+
+  const pendingRead = service.get('key');
+  await started;
+  await service.set('key', 'new');
+  release();
+
+  assert.equal(await pendingRead, 'old');
+  assert.equal(cache.has('key'), false);
+  repository.find = async (key) => repository.values.has(key)
+    ? { found: true, value: repository.values.get(key)! }
+    : { found: false };
+  assert.equal(await service.get('key'), 'new');
+  assert.equal(cache.get('key'), 'new');
 });
 
 test('successful deletes delete database first then invalidate cache', async () => {

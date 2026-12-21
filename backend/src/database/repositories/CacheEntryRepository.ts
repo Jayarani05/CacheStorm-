@@ -24,7 +24,7 @@ export class CacheEntryRepository implements CacheRepository<unknown> {
       .findOneAndUpdate(
         { key },
         { $set: { value }, $setOnInsert: { key } },
-        { upsert: true, new: true, runValidators: true },
+        { upsert: true, returnDocument: 'after', runValidators: true },
       )
       .exec();
   }

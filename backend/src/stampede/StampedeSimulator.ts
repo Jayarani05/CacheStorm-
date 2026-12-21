@@ -81,7 +81,7 @@ class DelayedRepository<V> implements CacheRepository<V> {
     private readonly delayMs: number,
   ) {}
 
-  async find(_key: string): Promise<CacheRead<V>> {
+  async find(): Promise<CacheRead<V>> {
     this.readAttempts += 1;
     await this.delay(this.delayMs);
     return { found: true, value: this.value };

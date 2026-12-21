@@ -18,6 +18,13 @@ interface CacheEntry<V> {
   expiresAt?: number;
 }
 
+export interface CacheEntryInspection<K, V> {
+  key: K;
+  value: V;
+  expiresAt?: number;
+  expired: boolean;
+}
+
 export class CacheCapacityError extends Error {
   constructor(maxEntries: number) {
     super(`Cache capacity of ${maxEntries} entries has been reached`);
@@ -47,7 +54,7 @@ export class Cache<K, V> {
     this.now = options.now ?? Date.now;
     this.metrics = options.metrics;
     this.metrics?.setCacheStateProvider(() => {
-      const size = this.size();
+      const size = this.inspect().filter((entry) => !entry.expired).length;
       return {
         size,
         capacity: this.maxEntries,
@@ -131,6 +138,17 @@ export class Cache<K, V> {
   size(): number {
     this.purgeExpired();
     return this.entries.size;
+  }
+
+  inspect(): CacheEntryInspection<K, V>[] {
+    const now = this.now();
+    this.validateTime(now);
+    return Array.from(this.entries, ([key, entry]) => ({
+      key,
+      value: entry.value,
+      expiresAt: entry.expiresAt,
+      expired: entry.expiresAt !== undefined && now >= entry.expiresAt,
+    }));
   }
 
   purgeExpired(): number {

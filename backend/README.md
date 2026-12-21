@@ -158,3 +158,15 @@ The existing experiment endpoint accepts `type: "cluster-failure"` and a `cluste
 Runs are bounded to 32 nodes, 10,000 virtual nodes per node, 100,000 cache entries per node, 10,000 keys and requests, and concurrency 128. Phase request counts must total at least one; failed ids must exist in the configured nodes and recovered ids must be a subset of failed ids. The persisted result includes phase totals, node failure/recovery events, rerouted requests, repository attempts/failures, cache hit/miss ratios, sampled key remapping, recovery time and per-node health/utilization/metrics.
 
 This is an in-process logical simulation. Routing, failure state and caches are not shared across server processes. There is no replication, data migration, distributed consensus, network transport, or durable cache recovery; the backing repository remains the source of truth when no cache node is healthy.
+
+## Interactive cache explorer sessions
+
+The cache explorer API reuses the same `Cache` engine as simulations and keeps separate cache/metrics state for each process-local session. Create a session with `POST /api/cache-sessions`:
+
+```json
+{ "capacity": 64, "policy": "lru", "ttlMs": 30000 }
+```
+
+`capacity` is required (1–500), `policy` is `lru` or `lfu`, and `ttlMs` is optional (1–86,400,000 ms). The response contains the session id, configuration, current entries and metrics. Use `GET /api/cache-sessions/:id` to inspect without recording a cache read or changing eviction order. Use `POST /api/cache-sessions/:id/operations` with `{"type":"get","key":"user:42"}`, `{"type":"set","key":"user:42","value":{"name":"Ada"}}`, `{"type":"delete","key":"user:42"}`, or `{"type":"clear"}`. Operation responses include the actual result and refreshed session snapshot; values must be JSON serializable and no larger than 8 KiB, and keys are limited to 256 characters. `DELETE /api/cache-sessions/:id` closes a session.
+
+At most 100 active sessions and 5,000 aggregate configured cache entries are retained per process. Sessions expire lazily after 30 minutes without use, and all session state is lost on process restart. This is a local interactive simulator, not durable storage or shared multi-process state.

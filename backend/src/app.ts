@@ -10,6 +10,8 @@ import { getExperimentModel } from './experiments/Experiment.js';
 import { ExperimentRepository } from './experiments/ExperimentRepository.js';
 import { ExperimentService } from './experiments/ExperimentService.js';
 import { createExperimentRouter } from './experiments/experimentRoutes.js';
+import { CacheExplorerService } from './cache/CacheExplorerService.js';
+import { createCacheExplorerRouter } from './cache/cacheExplorerRoutes.js';
 
 export const createApp = (
   isDatabaseConnected: () => boolean = database.isConnected,
@@ -17,6 +19,7 @@ export const createApp = (
     new ExperimentRepository(getExperimentModel(mongoose.connection)),
     getCacheEntryModel(mongoose.connection),
   )),
+  cacheExplorerRouter = createCacheExplorerRouter(new CacheExplorerService()),
 ) => {
   const app = express();
 
@@ -25,6 +28,7 @@ export const createApp = (
   app.use('/api/health', healthRouter);
   app.use('/api/ready', createReadinessRouter(isDatabaseConnected));
   app.use('/api/experiments', experimentRouter);
+  app.use('/api/cache-sessions', cacheExplorerRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
 

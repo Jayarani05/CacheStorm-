@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useBackendStatus } from './hooks/useBackendStatus'
+import { CacheExplorer } from './CacheExplorer'
 import './App.css'
 
 const navigation = [
@@ -67,7 +68,9 @@ function App() {
               <h1>{activePage === 'overview' ? 'System overview' : activeNavigation.label}</h1>
               <p>{activePage === 'overview'
                 ? 'Your cache infrastructure, at a glance.'
-                : `${activeNavigation.label} tools will be available here.`}</p>
+                : activePage === 'explorer'
+                  ? 'Create an isolated cache session and inspect real operations.'
+                  : `${activeNavigation.label} tools will be available here.`}</p>
             </div>
             <div className="live-indicator"><span className="pulse-dot" /> LIVE STATUS</div>
           </section>
@@ -116,21 +119,20 @@ function App() {
                 <span className="art-node node-three" />
               </div>
             </section>
+          ) : activePage === 'explorer' ? (
+            <CacheExplorer />
           ) : (
             <section className="placeholder-panel">
               <span className="placeholder-symbol" aria-hidden="true">{activeNavigation.symbol}</span>
               <h2>{activeNavigation.label}</h2>
               <p>This workspace is prepared for the next CacheStorm module. No simulated or placeholder performance data is shown.</p>
-              {activePage !== 'explorer' && (
-                <button className="secondary-button" onClick={() => setActivePage('overview')} type="button">Back to overview</button>
-              )}
-              {activePage === 'explorer' && <p className="module-note">Interactive cache sessions are coming in Module 16.</p>}
+              <button className="secondary-button" onClick={() => setActivePage('overview')} type="button">Back to overview</button>
             </section>
           )}
 
           <footer className="content-footer">
             <span>CacheStorm <span aria-hidden="true">·</span> Cache performance lab</span>
-            <span>Connected to your local backend</span>
+            <span>Service status refreshes every 15 seconds</span>
           </footer>
         </div>
       </main>

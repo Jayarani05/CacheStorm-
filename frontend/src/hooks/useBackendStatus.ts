@@ -28,17 +28,27 @@ export function useBackendStatus(): BackendStatus {
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    Promise.all([api.getHealth(controller.signal), api.getReadiness(controller.signal)])
-      .then(([healthResponse, readinessResponse]) => {
+    Promise.allSettled([api.getHealth(controller.signal), api.getReadiness(controller.signal)])
+      .then(([healthResult, readinessResult]) => {
         if (!active) return
-        setHealth(healthResponse)
-        setReadiness(readinessResponse)
-      })
-      .catch((cause: unknown) => {
-        if (!active || (cause instanceof DOMException && cause.name === 'AbortError')) return
-        setHealth(undefined)
-        setReadiness(undefined)
-        setError(cause instanceof Error ? cause.message : 'Unable to load backend status.')
+        const failures: string[] = []
+        if (healthResult.status === 'fulfilled') {
+          setHealth(healthResult.value)
+        } else {
+          setHealth(undefined)
+          failures.push(healthResult.reason instanceof Error
+            ? healthResult.reason.message
+            : 'Health check failed.')
+        }
+        if (readinessResult.status === 'fulfilled') {
+          setReadiness(readinessResult.value)
+        } else {
+          setReadiness(undefined)
+          failures.push(readinessResult.reason instanceof Error
+            ? readinessResult.reason.message
+            : 'Readiness check failed.')
+        }
+        setError(failures.length ? failures.join(' ') : undefined)
       })
       .finally(() => {
         if (active) setLoading(false)

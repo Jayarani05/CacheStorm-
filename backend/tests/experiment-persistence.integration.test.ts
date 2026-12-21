@@ -18,8 +18,9 @@ test('MongoDB persists experiment configuration, status, metrics and history fil
 
     const connection = mongoose.createConnection(testUri);
     const fixtureName = `integration-${randomUUID()}`;
+    const clusterFixtureName = `integration-cluster-${randomUUID()}`;
     const model = getExperimentModel(connection);
-    let fixtureId: string | undefined;
+    const fixtureIds: string[] = [];
     try {
       await connection.asPromise();
       await model.init();
@@ -43,7 +44,7 @@ test('MongoDB persists experiment configuration, status, metrics and history fil
         },
         status: 'running',
       });
-      fixtureId = created.id;
+      fixtureIds.push(created.id);
       assert.equal(created.name, fixtureName);
       assert.ok(created.createdAt instanceof Date);
 
@@ -57,13 +58,30 @@ test('MongoDB persists experiment configuration, status, metrics and history fil
       const history = await repository.list({ type: 'workload', policy: 'lfu' }, 0, 10);
       assert.ok(history.items.some((record) => record.id === created.id));
       assert.ok(history.total >= 1);
+      const clusterRecord = await repository.create({
+        name: clusterFixtureName,
+        type: 'cluster-failure',
+        policy: 'lru',
+        capacity: 10,
+        config: {
+          type: 'cluster-failure',
+          cluster: {
+            nodes: ['a', 'b'],
+            failedNodeIds: ['a'],
+            recoveredNodeIds: ['a'],
+          },
+        },
+        status: 'completed',
+        metrics: { failureEvents: 1, reroutedRequests: 2 },
+      });
+      fixtureIds.push(clusterRecord.id);
+      assert.equal((await repository.find(clusterRecord.id))?.type, 'cluster-failure');
       assert.equal(await repository.delete(created.id), true);
       assert.equal(await repository.find(created.id), undefined);
-      fixtureId = undefined;
     } finally {
       try {
-        if (connection.readyState === 1 && fixtureId) {
-          await model.deleteOne({ _id: fixtureId }).exec();
+        if (connection.readyState === 1) {
+          await model.deleteMany({ _id: { $in: fixtureIds } }).exec();
         }
       } finally {
         await connection.close();

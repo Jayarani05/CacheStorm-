@@ -4,6 +4,7 @@ import type { CacheEntryRecord } from '../database/models/CacheEntry.js';
 import { createWorkloadExperiment } from '../workload/createWorkloadExperiment.js';
 import { validateWorkloadConfig } from '../workload/WorkloadGenerator.js';
 import { StampedeSimulator, validateStampedeConfig } from '../stampede/StampedeSimulator.js';
+import { ClusterFailureSimulator, validateClusterFailureConfig } from '../cluster/ClusterFailureSimulator.js';
 import type {
   ExperimentConfig,
   ExperimentPolicy,
@@ -15,13 +16,14 @@ import type { ExperimentStore } from './ExperimentRepository.js';
 
 export interface CreateExperimentInput {
   name: string;
-  type: 'workload' | 'stampede';
+  type: 'workload' | 'stampede' | 'cluster-failure';
   policy?: ExperimentPolicy;
   capacity?: number;
   ttlMs?: number;
   workload?: Extract<ExperimentConfig, { type: 'workload' }>['workload'];
   stampede?: Extract<ExperimentConfig, { type: 'stampede' }>['stampede'];
   singleFlight?: boolean;
+  cluster?: Extract<ExperimentConfig, { type: 'cluster-failure' }>['cluster'];
 }
 
 export class ExperimentValidationError extends Error {
@@ -119,8 +121,8 @@ export class ExperimentService {
         !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       throw new ExperimentValidationError('page must be positive and pageSize must be between 1 and 100');
     }
-    if (filter.type && filter.type !== 'workload' && filter.type !== 'stampede') {
-      throw new ExperimentValidationError('type filter must be workload or stampede');
+    if (filter.type && !['workload', 'stampede', 'cluster-failure'].includes(filter.type)) {
+      throw new ExperimentValidationError('type filter is invalid');
     }
     if (filter.status && !['running', 'completed', 'failed'].includes(filter.status)) {
       throw new ExperimentValidationError('status filter is invalid');
@@ -129,7 +131,7 @@ export class ExperimentService {
       throw new ExperimentValidationError('policy filter is invalid');
     }
     const { items, total } = await this.store.list(
-      filter as { type?: 'workload' | 'stampede'; status?: ExperimentStatus; policy?: ExperimentPolicy },
+      filter as { type?: 'workload' | 'stampede' | 'cluster-failure'; status?: ExperimentStatus; policy?: ExperimentPolicy },
       (page - 1) * pageSize,
       pageSize,
     );
@@ -172,6 +174,14 @@ export class ExperimentService {
       }
       return { type: 'stampede', stampede: input.stampede, singleFlight: input.singleFlight };
     }
+    if (input.type === 'cluster-failure' && input.cluster) {
+      try {
+        validateClusterFailureConfig(input.cluster);
+      } catch (error) {
+        throw new ExperimentValidationError(error instanceof Error ? error.message : 'Invalid cluster failure configuration');
+      }
+      return { type: 'cluster-failure', cluster: input.cluster };
+    }
     throw new ExperimentValidationError('type must have a matching workload or stampede configuration');
   }
 
@@ -181,6 +191,9 @@ export class ExperimentService {
         value: this.options.value ?? { simulated: true },
       });
       return simulator.run(config.stampede, { singleFlight: config.singleFlight });
+    }
+    if (config.type === 'cluster-failure') {
+      return new ClusterFailureSimulator().run(config.cluster);
     }
 
     const repository = new CacheEntryRepository(this.cacheModel);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CacheCluster } from '../src/cluster/CacheCluster.js';
 import { ConsistentHashRing } from '../src/cluster/ConsistentHashRing.js';
+import type { CacheRepository } from '../src/database/repositories/CacheEntryRepository.js';
 
 const numericHash = (value: string): number => {
   const key = /^key-(\d+)$/.exec(value);
@@ -95,4 +96,33 @@ test('node and virtual-node configuration are validated', () => {
   cluster.addNode('one');
   assert.throws(() => cluster.addNode('one'), /already exists/);
   assert.throws(() => cluster.removeNode('missing'), /does not exist/);
+});
+
+test('failed node requests reroute to healthy owners and recovered nodes start cold', async () => {
+  const cluster = new CacheCluster<string>({ virtualNodes: 16 });
+  cluster.addNode('node-a');
+  cluster.addNode('node-b');
+  const keys = Array.from({ length: 100 }, (_, index) => `failover:${index}`);
+  const key = keys.find((candidate) => cluster.getNodeForKey(candidate) === 'node-a')!;
+  cluster.set(key, 'warm');
+  const before = cluster.getNodeForKey(key);
+  const remapping = cluster.failNode('node-a', keys);
+  assert.ok(remapping.remappedKeys > 0);
+  assert.equal(cluster.getNodeStats().find((node) => node.id === 'node-a')?.healthy, false);
+
+  const repository: CacheRepository<string> = {
+    async find() { return { found: true, value: 'from-repository' }; },
+    async put() {},
+    async delete() {},
+  };
+  assert.equal(await cluster.getWithRepository(key, repository), 'from-repository');
+  assert.notEqual(cluster.getNodeForKey(key), before);
+  assert.equal(cluster.failureSnapshot.reroutedRequests, 1);
+  assert.equal(cluster.failureSnapshot.databaseFallbacks, 1);
+
+  assert.throws(() => cluster.failNode('node-a'), /already failed/);
+  cluster.recoverNode('node-a', keys);
+  assert.equal(cluster.getNodeStats().find((node) => node.id === 'node-a')?.healthy, true);
+  assert.equal(cluster.get(key), undefined);
+  assert.throws(() => cluster.recoverNode('node-a'), /already healthy/);
 });

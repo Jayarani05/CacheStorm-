@@ -3,8 +3,9 @@ import type { MetricsSnapshot } from '../metrics/MetricsCollector.js';
 import type { StampedeConfig, StampedeResult } from '../stampede/StampedeSimulator.js';
 import type { WorkloadConfig } from '../workload/WorkloadGenerator.js';
 import type { WorkloadResult } from '../workload/WorkloadRunner.js';
+import type { ClusterFailureConfig, ClusterFailureResult } from '../cluster/ClusterFailureSimulator.js';
 
-export type ExperimentType = 'workload' | 'stampede';
+export type ExperimentType = 'workload' | 'stampede' | 'cluster-failure';
 export type ExperimentPolicy = 'lru' | 'lfu' | 'none';
 export type ExperimentStatus = 'running' | 'completed' | 'failed';
 
@@ -19,8 +20,16 @@ export interface StampedeExperimentConfig {
   singleFlight?: boolean;
 }
 
-export type ExperimentConfig = WorkloadExperimentConfig | StampedeExperimentConfig;
-export type ExperimentResult = WorkloadResult | StampedeResult;
+export interface ClusterFailureExperimentConfig {
+  type: 'cluster-failure';
+  cluster: ClusterFailureConfig;
+}
+
+export type ExperimentConfig =
+  | WorkloadExperimentConfig
+  | StampedeExperimentConfig
+  | ClusterFailureExperimentConfig;
+export type ExperimentResult = WorkloadResult | StampedeResult | ClusterFailureResult;
 
 export interface ExperimentRecord {
   name: string;
@@ -41,7 +50,7 @@ export type ExperimentDocument = ExperimentRecord & { _id: Types.ObjectId };
 
 const experimentSchema = new Schema<ExperimentRecord>({
   name: { type: String, required: true, trim: true, maxlength: 120 },
-  type: { type: String, required: true, enum: ['workload', 'stampede'] },
+  type: { type: String, required: true, enum: ['workload', 'stampede', 'cluster-failure'] },
   policy: { type: String, required: true, enum: ['lru', 'lfu', 'none'] },
   capacity: { type: Number, required: true, min: 1 },
   ttlMs: { type: Number, min: 1 },

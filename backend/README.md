@@ -125,3 +125,36 @@ The MongoDB persistence test uses an independent connection to a dedicated datab
 `src/cluster/ConsistentHashRing.ts` hashes UTF-16 code units with 32-bit FNV-1a. A node contributes a configurable number of virtual tokens (default 100, maximum 10,000). Token collisions have stable order by unsigned position, node identifier and virtual-node index. Lookup uses binary search for the first token at or clockwise after the key hash and wraps to the first token when needed: O(log(N × V)) lookup, O(N × V log(N × V)) node insertion due to sorting, and O(N × V) token storage for N nodes and V virtual nodes.
 
 `CacheCluster` creates a separate cache, eviction policy instance, TTL and `MetricsCollector` for each node. Reads and writes route to the ring owner; stats report per-node live keys, configured capacity, utilization, policy and metrics. Add/remove operations optionally accept a sample key list and return how many sampled owners changed. Remapping calculation is O(K log(N × V)) time and O(K) temporary owner storage for K sampled keys. It measures the supplied sample only, not every possible key.
+
+## Cache node failure simulation
+
+`CacheCluster.failNode(id, sampleKeys)` removes a node from the active routing ring while preserving the original placement ring for identifying reroutes. Requests for a failed owner are sent to the next healthy node clockwise; if the active ring is empty, `getWithRepository(key, repository)` falls back directly to the repository. Repository errors propagate to the caller and increment database-failure totals. Recovery installs a new empty cache for that node, retains the node's metrics history, and re-adds its virtual tokens. Failure and recovery return sampled remapping counts; recovery also reports elapsed in-process time. Cluster snapshots include per-node health and aggregate failure, reroute, database fallback/failure, remapped-key and recovery counters.
+
+### Persisted cluster failure experiments
+
+The existing experiment endpoint accepts `type: "cluster-failure"` and a `cluster` configuration:
+
+```json
+{
+  "name": "three-node failover",
+  "type": "cluster-failure",
+  "cluster": {
+    "nodes": ["node-a", "node-b", "node-c"],
+    "virtualNodes": 100,
+    "capacityPerNode": 1000,
+    "policy": "lru",
+    "ttlMs": 30000,
+    "keySpaceSize": 100,
+    "concurrency": 8,
+    "requestsBeforeFailure": 100,
+    "requestsDuringFailure": 100,
+    "requestsAfterRecovery": 50,
+    "failedNodeIds": ["node-a", "node-b"],
+    "recoveredNodeIds": ["node-a"]
+  }
+}
+```
+
+Runs are bounded to 32 nodes, 10,000 virtual nodes per node, 100,000 cache entries per node, 10,000 keys and requests, and concurrency 128. Phase request counts must total at least one; failed ids must exist in the configured nodes and recovered ids must be a subset of failed ids. The persisted result includes phase totals, node failure/recovery events, rerouted requests, repository attempts/failures, cache hit/miss ratios, sampled key remapping, recovery time and per-node health/utilization/metrics.
+
+This is an in-process logical simulation. Routing, failure state and caches are not shared across server processes. There is no replication, data migration, distributed consensus, network transport, or durable cache recovery; the backing repository remains the source of truth when no cache node is healthy.

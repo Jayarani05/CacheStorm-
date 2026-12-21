@@ -82,6 +82,33 @@ test('experiment service runs and persists a completed stampede experiment', asy
   assert.ok(result.createdAt instanceof Date);
 });
 
+test('experiment service runs and persists a cluster failure experiment', async () => {
+  const store = new MemoryExperimentStore();
+  const service = makeService(store);
+  const result = await service.run({
+    name: 'Cluster failover',
+    type: 'cluster-failure',
+    policy: 'lfu',
+    capacity: 10,
+    cluster: {
+      nodes: ['a', 'b'],
+      virtualNodes: 16,
+      capacityPerNode: 10,
+      policy: 'lfu',
+      keySpaceSize: 4,
+      concurrency: 2,
+      requestsBeforeFailure: 4,
+      requestsDuringFailure: 2,
+      requestsAfterRecovery: 2,
+      failedNodeIds: ['a'],
+      recoveredNodeIds: ['a'],
+    },
+  });
+  assert.equal(result.type, 'cluster-failure');
+  assert.equal(result.status, 'completed');
+  assert.equal((result.metrics as { failureEvents: number }).failureEvents, 1);
+});
+
 test('failed executions are recorded as failed and validation errors do not create records', async () => {
   const store = new MemoryExperimentStore();
   const service = makeService(store);

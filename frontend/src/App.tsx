@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useBackendStatus } from './hooks/useBackendStatus'
 import { CacheExplorer } from './CacheExplorer'
+import { ExperimentPage } from './Experiments'
 import './App.css'
 
 const navigation = [
@@ -10,6 +11,7 @@ const navigation = [
   { id: 'stampede', label: 'Stampede Lab', symbol: '⚡' },
   { id: 'cluster', label: 'Cluster Lab', symbol: '▦' },
   { id: 'history', label: 'Experiment History', symbol: '◷' },
+  { id: 'compare', label: 'Performance Compare', symbol: '≍' },
 ] as const
 
 type PageId = (typeof navigation)[number]['id']
@@ -121,6 +123,8 @@ function App() {
             </section>
           ) : activePage === 'explorer' ? (
             <CacheExplorer />
+          ) : activePage === 'workload' || activePage === 'stampede' || activePage === 'cluster' || activePage === 'history' || activePage === 'compare' ? (
+            <ExperimentPage page={activePage} />
           ) : (
             <section className="placeholder-panel">
               <span className="placeholder-symbol" aria-hidden="true">{activeNavigation.symbol}</span>

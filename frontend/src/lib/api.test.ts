@@ -37,3 +37,16 @@ describe('health API client', () => {
     })
   })
 })
+
+describe('experiment API client', () => {
+  it('submits experiments and encodes history filters', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, experiment: { id: 'id-1' } }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, items: [], total: 0, page: 2, pageSize: 5 })))
+    await api.createExperiment({ name: 'smoke', type: 'workload', workload: { requestCount: 5, keySpaceSize: 4, concurrency: 1, seed: 10, distribution: 'uniform' } })
+    const history = await api.getExperiments({ page: 2, pageSize: 5, type: 'workload', status: 'completed' })
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('POST')
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('page=2&pageSize=5&type=workload&status=completed')
+    expect(history.total).toBe(0)
+  })
+})

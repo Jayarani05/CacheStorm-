@@ -30,7 +30,7 @@ describe('CacheStorm dashboard', () => {
     expect(screen.getByText('2026-12-21T00:00:00.000Z')).toBeTruthy()
   })
 
-  it('shows navigation destinations without fabricated performance metrics', async () => {
+  it('opens the workload lab with API-backed controls', async () => {
     vi.spyOn(api, 'getHealth').mockResolvedValue({ success: true, status: 'ok', timestamp: 'now' })
     vi.spyOn(api, 'getReadiness').mockResolvedValue({
       success: false,
@@ -42,9 +42,9 @@ describe('CacheStorm dashboard', () => {
     render(<App />)
     await user.click(screen.getByRole('button', { name: /Workload Lab/ }))
 
-    expect(screen.getByText(/No simulated or placeholder performance data is shown/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Configure workload' })).toBeTruthy()
     expect(screen.getByText('Database connection unavailable')).toBeTruthy()
-    expect(screen.queryByText(/hit ratio/i)).toBeNull()
+    expect(screen.getByLabelText('Random seed')).toBeTruthy()
   })
 
   it('reports backend errors and lets a user retry the health check', async () => {

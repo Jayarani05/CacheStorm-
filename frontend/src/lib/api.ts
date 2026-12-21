@@ -4,6 +4,9 @@ import type {
   CacheSession,
   HealthResponse,
   ReadinessResponse,
+  ExperimentInput,
+  ExperimentRecord,
+  ExperimentHistory,
 } from '../types/api'
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/+$/, '')
@@ -76,6 +79,15 @@ export const api = {
     }>(`/cache-sessions/${encodeURIComponent(id)}/operations`, 'POST', operation),
   deleteCacheSession: (id: string) =>
     sendJson<void>(`/cache-sessions/${encodeURIComponent(id)}`, 'DELETE'),
+  createExperiment: (input: ExperimentInput) =>
+    sendJson<{ success: true; experiment: ExperimentRecord }>('/experiments', 'POST', input),
+  getExperiments: (params: { page: number; pageSize: number; type?: string; status?: string; policy?: string }) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, String(value)) })
+    return getJson<ExperimentHistory>(`/experiments?${query.toString()}`)
+  },
+  getExperiment: (id: string) => getJson<{ success: true; experiment: ExperimentRecord }>(`/experiments/${encodeURIComponent(id)}`),
+  deleteExperiment: (id: string) => sendJson<void>(`/experiments/${encodeURIComponent(id)}`, 'DELETE'),
 }
 
 export { apiBaseUrl }

@@ -80,3 +80,42 @@ At most `min(concurrency, requestCount)` workers run, each claiming one next ind
 `src/stampede/StampedeSimulator.ts` runs concurrent cache-aside reads for one key using a simulator-only delayed repository. Select `cold-cache` to start empty or `expired-entry` to seed and expire the key at the configured TTL boundary. Each run creates a fresh one-entry cache, metrics collector, and repository; no MongoDB state is read or changed. Configure 1–1,000 requests, concurrency 1–256, database delay 0–60,000 ms, and TTL greater than 0 through 86,400,000 ms. The delay can be injected for tests; production simulation uses an asynchronous timer.
 
 The result reports request count, cache hits/misses, repository read attempts, coalesced callers, read amplification (database reads divided by requests), the metrics collector's bounded latency summary, and total execution duration. The comparison reports read attempts saved and the relative database-read reduction. The worker pool keeps active reads at or below configured concurrency; O(concurrency) workers are used and cache/repository storage is O(1). Read amplification is at most 1 for this one-key read-only simulation: it approaches 1 when all callers overlap the delayed initial miss, and falls when later callers can use a populated cache. This is a controlled demonstration, not a production benchmark. Single-flight is process-local; there is no cross-process prevention.
+
+## Experiment management API
+
+The experiment service stores configurations and results in MongoDB and runs each workload with a fresh cache and metrics collector. At most two experiments execute concurrently per server process; extra attempts receive `429`. Workload requests are capped by the workload module (100,000) and workload worker concurrency at 256; capacity is capped at 100,000. Experiment execution is synchronous for the API request: the `running` record is persisted before execution and then updated to `completed` or `failed`. Mongo persistence is not an execution queue or distributed lock.
+
+### Run an experiment
+
+`POST /api/experiments` accepts a workload:
+
+```json
+{
+  "name": "hot-key LRU",
+  "type": "workload",
+  "policy": "lru",
+  "capacity": 100,
+  "ttlMs": 30000,
+  "workload": {
+    "requestCount": 1000,
+    "keySpaceSize": 100,
+    "concurrency": 8,
+    "seed": 42,
+    "distribution": "hot-key",
+    "hotKeyCount": 5,
+    "hotKeyRequestRatio": 0.8
+  }
+}
+```
+
+For a stampede comparison, set `type` to `stampede` and provide `stampede` with `scenario` (`cold-cache` or `expired-entry`), `requestCount`, `concurrency`, `databaseDelayMs`, and `cacheTtlMs`; set `singleFlight: true` to run the coalesced variant. The response is `201` with `{ "success": true, "experiment": { ... } }`. Inputs are validated; malformed configuration returns `400`, execution-capacity exhaustion returns `429`, and database/internal failures return `500`.
+
+### Browse and retrieve experiments
+
+- `GET /api/experiments?page=1&pageSize=20&type=workload&status=completed&policy=lru` returns `{ success, items, total, page, pageSize }`. Filters are optional; page size is limited to 100 and results sort newest first.
+- `GET /api/experiments/:id` retrieves one configuration and result, or returns `404`.
+- `DELETE /api/experiments/:id` deletes one record and returns `204`, or `404` if absent.
+
+Experiment documents include name, type, policy, capacity, optional TTL and seed, complete workload/stampede configuration, lifecycle status, result metrics, optional execution error and MongoDB `createdAt`/`updatedAt` timestamps. Workload experiments use the cache-entry Mongo repository as their backing store; stampede experiments use only an isolated delayed in-memory repository. Results and cache-aside behavior are process-local during execution; this API does not provide cancellation, background jobs, distributed concurrency control, or transactional rollback.
+
+The MongoDB persistence test uses an independent connection to a dedicated database ending in `_cache_aside_test`, inserts a uniquely named fixture and deletes only its exact document. Run it alongside the cache persistence test with `MONGODB_TEST_URI` set to that isolated database.

@@ -50,7 +50,7 @@ export const MAX_STAMPEDE_CONCURRENCY = 256;
 export const MAX_DATABASE_DELAY_MS = 60_000;
 export const MAX_CACHE_TTL_MS = 86_400_000;
 
-const validateConfig = (config: StampedeConfig): void => {
+export const validateStampedeConfig = (config: StampedeConfig): void => {
   if (config.scenario !== 'cold-cache' && config.scenario !== 'expired-entry') {
     throw new RangeError('scenario must be cold-cache or expired-entry');
   }
@@ -103,7 +103,7 @@ export class StampedeSimulator<V> {
   constructor(private readonly options: StampedeSimulatorOptions<V>) {}
 
   async run(config: StampedeConfig, options: { singleFlight?: boolean } = {}): Promise<StampedeResult> {
-    validateConfig(config);
+    validateStampedeConfig(config);
 
     let cacheTime = 0;
     const metrics = new MetricsCollector();

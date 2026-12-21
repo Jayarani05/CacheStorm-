@@ -4,14 +4,27 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { database } from './database/connection.js';
 import healthRouter from './routes/health.js';
 import { createReadinessRouter } from './routes/readiness.js';
+import mongoose from 'mongoose';
+import { getCacheEntryModel } from './database/models/CacheEntry.js';
+import { getExperimentModel } from './experiments/Experiment.js';
+import { ExperimentRepository } from './experiments/ExperimentRepository.js';
+import { ExperimentService } from './experiments/ExperimentService.js';
+import { createExperimentRouter } from './experiments/experimentRoutes.js';
 
-export const createApp = (isDatabaseConnected: () => boolean = database.isConnected) => {
+export const createApp = (
+  isDatabaseConnected: () => boolean = database.isConnected,
+  experimentRouter = createExperimentRouter(new ExperimentService(
+    new ExperimentRepository(getExperimentModel(mongoose.connection)),
+    getCacheEntryModel(mongoose.connection),
+  )),
+) => {
   const app = express();
 
   app.use(requestLogger);
   app.use(express.json());
   app.use('/api/health', healthRouter);
   app.use('/api/ready', createReadinessRouter(isDatabaseConnected));
+  app.use('/api/experiments', experimentRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
 

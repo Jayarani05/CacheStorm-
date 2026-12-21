@@ -154,6 +154,14 @@
 .cluster-node strong { color: #cbd5e2; font-family: var(--mono); font-weight: 500; }
 .distribution-bar { height: 5px; overflow: hidden; border-radius: 4px; background: #202a37; }
 .distribution-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.comparison-chart { display: grid; gap: 12px; margin-top: 17px; padding: 14px; border: 1px solid #222b38; border-radius: 6px; background: #0e141d; }
+.comparison-chart h4 { color: #cbd5e2; font-size: 12px; font-weight: 500; }
+.comparison-chart > p { margin-top: -7px; color: #77859a; font-size: 10px; }
+.comparison-series { display: grid; gap: 7px; padding-top: 9px; border-top: 1px solid #202a36; }
+.comparison-series > strong { color: #8f9db0; font-size: 10px; font-weight: 500; }
+.comparison-bar-row { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(70px, 1fr) auto; align-items: center; gap: 9px; }
+.comparison-bar-row > span { overflow: hidden; color: #8794a8; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.comparison-bar-row code { min-width: 52px; color: #c6d8ce; font-family: var(--mono); font-size: 9px; text-align: right; }
 @media (max-width: 800px) { .experiment-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .experiment-form { grid-template-columns: 1fr; } .history-filters { flex-direction: column; } .pager { flex-wrap: wrap; justify-content: flex-start; } }
 

@@ -144,5 +144,40 @@ function Comparison({ records }: { records: ExperimentRecord[] }) {
     const value = values[key]
     return /ratio$/i.test(key) && typeof value === 'number' ? percent(value) : number(value)
   }
-  return <div className="comparison"><h3>Selected experiment comparison</h3>{records.length < 2 ? <p>Select at least two experiments. Values below always come from persisted API results.</p> : <><p>{matched ? 'Experiment type and workload configuration match. Results are directly comparable.' : 'Types or configurations differ, or workload seeds do not match. Each run is labeled with its configuration. Treat these results as separate observations.'}</p><div className="entries-table-wrap"><table className="entries-table"><thead><tr><th>METRIC / CONFIGURATION</th>{records.map(record => <th key={record.id}>{record.name} ({record.type})</th>)}</tr></thead><tbody><tr><td>Configuration</td>{records.map(record => <td key={record.id}><code>{JSON.stringify(configFor(record))}</code></td>)}</tr><tr><td>Status</td>{records.map(record => <td key={record.id}>{record.status}</td>)}</tr>{metricRows.map(key => <tr key={key}><td>{key}</td>{records.map(record => <td key={record.id}>{metric(record, key)}</td>)}</tr>)}</tbody></table></div></>}</div>
+  return <div className="comparison"><h3>Selected experiment comparison</h3>{records.length < 2 ? <p>Select at least two experiments. Values below always come from persisted API results.</p> : <><p>{matched ? 'Experiment type and workload configuration match. Results are directly comparable.' : 'Types or configurations differ, or workload seeds do not match. Each run is labeled with its configuration. Treat these results as separate observations.'}</p><div className="entries-table-wrap"><table className="entries-table"><thead><tr><th>METRIC / CONFIGURATION</th>{records.map(record => <th key={record.id}>{record.name} ({record.type}, {record.policy.toUpperCase()})</th>)}</tr></thead><tbody><tr><td>Configuration</td>{records.map(record => <td key={record.id}><code>{JSON.stringify(configFor(record))}</code></td>)}</tr><tr><td>Status</td>{records.map(record => <td key={record.id}>{record.status}</td>)}</tr>{metricRows.map(key => <tr key={key}><td>{key}</td>{records.map(record => <td key={record.id}>{metric(record, key)}</td>)}</tr>)}</tbody></table></div><ComparisonVisualization records={records} /></>}</div>
+}
+
+function ComparisonVisualization({ records }: { records: ExperimentRecord[] }) {
+  const rows = records[0]?.type === 'workload'
+    ? ['Hit ratio', 'Database reads', 'Throughput (req/s)', 'P95 latency (ms)']
+    : records[0]?.type === 'stampede'
+      ? ['Database reads', 'Coalesced requests', 'Execution duration (ms)']
+      : ['Hit ratio', 'Rerouted requests', 'Remapped keys', 'Recovery duration (ms)']
+  const valueFor = (record: ExperimentRecord, row: string): number | undefined => {
+    const result = record.metrics as Record<string, unknown> | undefined
+    if (!result) return undefined
+    const nested = result.metrics as Record<string, unknown> | undefined
+    const latency = (nested?.latency ?? result.requestLatency) as Record<string, number> | undefined
+    const key: Record<string, unknown> = {
+      'Hit ratio': record.type === 'cluster-failure' ? result.cacheHitRatio : nested?.hitRatio,
+      'Database reads': record.type === 'workload' ? nested?.databaseReads : result.databaseReadAttempts,
+      'Throughput (req/s)': result.throughputRequestsPerSecond,
+      'P95 latency (ms)': latency?.p95Ms,
+      'Coalesced requests': result.coalescedRequests,
+      'Execution duration (ms)': record.type === 'stampede' ? result.executionDurationMs : result.durationMs,
+      'Rerouted requests': result.reroutedRequests,
+      'Remapped keys': result.remappedKeys,
+      'Recovery duration (ms)': result.recoveryDurationMs,
+    }
+    const value = key[row]
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+  }
+  return <section className="comparison-chart" aria-label="Visual comparison of measured experiment metrics"><h4>Measured metric comparison</h4><p>Bars are scaled to the largest observed value for each metric in this selection.</p>{rows.map(row => {
+    const values = records.map(record => valueFor(record, row))
+    const max = Math.max(0, ...values.filter((value): value is number => value !== undefined))
+    return <div className="comparison-series" key={row}><strong>{row}</strong>{records.map((record, index) => {
+      const value = values[index]
+      return <div className="comparison-bar-row" key={record.id}><span>{record.name} · {record.policy.toUpperCase()}</span><div role="img" aria-label={`${record.name}, ${row}, ${value === undefined ? 'no result' : number(value)}`} className="distribution-bar"><i style={{ width: value === undefined || max === 0 ? '0%' : `${value / max * 100}%` }} /></div><code>{value === undefined ? '—' : row === 'Hit ratio' ? percent(value) : number(value)}</code></div>
+    })}</div>
+  })}</section>
 }

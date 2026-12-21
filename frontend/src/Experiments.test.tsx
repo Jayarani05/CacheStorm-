@@ -54,7 +54,8 @@ describe('experiment workflows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Run two for comparison' }))
     expect(screen.getByText(/configurations differ/i)).toBeTruthy()
     expect(screen.getByText('hit ratio')).toBeTruthy()
-    expect(screen.getByText(/P95 latency \(ms\)/i)).toBeTruthy()
+    expect(screen.getAllByText(/P95 latency \(ms\)/i).length).toBeGreaterThan(1)
+    expect(screen.getByRole('img', { name: /Run one, Hit ratio/ })).toBeTruthy()
   })
 
   it('requires confirmation before deleting a history item', async () => {

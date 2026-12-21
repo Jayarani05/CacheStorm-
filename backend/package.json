@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "npm run build && tsx --test tests/app.test.ts tests/database.test.ts tests/cache.test.ts tests/lru-eviction-policy.test.ts tests/lfu-eviction-policy.test.ts tests/cache-ttl.test.ts tests/cache-aside.test.ts tests/metrics.test.ts tests/workload.test.ts tests/stampede.test.ts tests/experiments.test.ts",
+    "test": "npm run build && tsx --test tests/app.test.ts tests/database.test.ts tests/cache.test.ts tests/lru-eviction-policy.test.ts tests/lfu-eviction-policy.test.ts tests/cache-ttl.test.ts tests/cache-aside.test.ts tests/metrics.test.ts tests/workload.test.ts tests/stampede.test.ts tests/experiments.test.ts tests/cluster.test.ts",
     "test:integration": "tsx --test tests/cache-entry.integration.test.ts tests/experiment-persistence.integration.test.ts"
   },
   "dependencies": {

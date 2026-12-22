@@ -2,6 +2,28 @@
 
 The backend is an independent Express and TypeScript application. It connects to MongoDB with Mongoose before accepting HTTP requests.
 
+## Application screenshots
+
+The following screenshots show the CacheStorm frontend running locally.
+
+### System Overview
+
+The dashboard displays API and MongoDB service health, along with navigation to the cache performance and distributed systems labs.
+
+![System Overview](docs/screenshots/system-overview.webp)
+
+### Cache Explorer — Session Configuration
+
+Configure cache capacity, eviction policy, and optional default TTL before creating a cache session. The live cache state panel displays whether a session is active.
+
+![Cache Explorer — Session Configuration](docs/screenshots/cache-explorer-setup.webp)
+
+### Cache Explorer — Operations and Session Metrics
+
+Execute cache operations and inspect the returned JSON alongside live session metrics, including hits, misses, hit ratio, evictions, expirations, utilization, average latency, and request count.
+
+![Cache Explorer — Operations and Session Metrics](docs/screenshots/cache-explorer-operations.webp)
+
 ## Setup
 
 ```sh
